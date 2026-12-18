@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Operator profile, notification preferences, and demo seed state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "activeChannelId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "telegramAlertsEnabled": { "type": "boolean" },
+        "demoSeeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "telegramAlertsEnabled", "demoSeeded", "createdAt", "updatedAt"]
+    },
+    "Channel": {
+      "title": "Channel",
+      "description": "YouTube Shorts channel configuration, target audience, niche, and brand identity.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "platform": { "type": "string", "enum": ["youtube_shorts", "instagram_reels"] },
+        "niche": { "type": "string", "enum": ["Educational", "Spiritual", "Comedy"] },
+        "audience": { "type": "string", "enum": ["Kids", "Teens", "Adults", "Seniors"] },
+        "language": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "madeForKids": { "type": "boolean" },
+        "brandConfig": { "type": "object" },
+        "postingSlots": { "type": "array" },
+        "dailyUploadCap": { "type": "number" },
+        "subscribersCount": { "type": "number" },
+        "views90dCount": { "type": "number" },
+        "ytQuotaUsedToday": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "handle", "platform", "niche", "audience", "language", "madeForKids", "brandConfig", "postingSlots", "dailyUploadCap", "subscribersCount", "views90dCount", "ytQuotaUsedToday", "isActive", "createdAt", "updatedAt"]
+    },
+    "Topic": {
+      "title": "Topic",
+      "description": "Discovered trend or evergreen topic candidate with research sources and cooldown status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "keyword": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "source": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "trendScore": { "type": "number" },
+        "status": { "type": "string", "enum": ["CANDIDATE", "QUEUED", "USED", "COOLDOWN"] },
+        "isEvergreen": { "type": "boolean" },
+        "cooldownUntil": { "type": "string", "maxLength": 40 },
+        "sources": { "type": "array" },
+        "classification": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "channelId", "keyword", "source", "trendScore", "status", "isEvergreen", "sources", "createdAt", "updatedAt"]
+    },
+    "Content": {
+      "title": "Content",
+      "description": "Generated Short script, voiceover metadata, visual scenes, QA report, and lifecycle state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "hookText": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "scriptData": { "type": "object" },
+        "audioMeta": { "type": "object" },
+        "visualAssets": { "type": "array" },
+        "similarityScore": { "type": "number" },
+        "factConfidence": { "type": "number" },
+        "qaReport": { "type": "object" },
+        "syntheticDisclosure": { "type": "boolean" },
+        "editedManually": { "type": "boolean" },
+        "lifecycleState": {
+          "type": "string",
+          "enum": ["DRAFT", "RENDERED", "QA_PENDING", "APPROVED", "SCHEDULED", "PUBLISHED", "FAILED", "QUARANTINED"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "channelId", "topicId", "title", "hookText", "scriptData", "audioMeta", "visualAssets", "similarityScore", "factConfidence", "qaReport", "syntheticDisclosure", "editedManually", "lifecycleState", "createdAt", "updatedAt"]
+    },
+    "PublishingQueueItem": {
+      "title": "PublishingQueueItem",
+      "description": "YouTube upload job routing between Data API v3 and Playwright Studio fallback.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "publishMethod": { "type": "string", "enum": ["api", "playwright"] },
+        "status": { "type": "string", "enum": ["QUEUED", "UPLOADING", "PUBLISHED", "PAUSED_CAPTCHA", "FAILED"] },
+        "scheduledAt": { "type": "string", "maxLength": 40 },
+        "publishedAt": { "type": "string", "maxLength": 40 },
+        "externalVideoId": { "type": "string", "maxLength": 40 },
+        "externalUrl": { "type": "string", "maxLength": 240 },
+        "retryCount": { "type": "number" },
+        "lastError": { "type": "string", "maxLength": 400 },
+        "pinnedCommentPosted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "channelId", "contentId", "title", "publishMethod", "status", "scheduledAt", "retryCount", "pinnedCommentPosted", "createdAt", "updatedAt"]
+    },
+    "AnalyticsSnapshot": {
+      "title": "AnalyticsSnapshot",
+      "description": "Performance snapshot for published Shorts including retention and swipe metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "hookArchetype": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "snapshotWindow": { "type": "string", "enum": ["24h", "7d", "30d"] },
+        "views": { "type": "number" },
+        "swipedAwayPct": { "type": "number" },
+        "avgViewDurationSec": { "type": "number" },
+        "videoDurationSec": { "type": "number" },
+        "likes": { "type": "number" },
+        "comments": { "type": "number" },
+        "shares": { "type": "number" },
+        "subsGained": { "type": "number" },
+        "postedSlot": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "channelId", "contentId", "title", "hookArchetype", "snapshotWindow", "views", "swipedAwayPct", "avgViewDurationSec", "videoDurationSec", "likes", "comments", "shares", "subsGained", "postedSlot", "createdAt"]
+    },
+    "WorkflowRun": {
+      "title": "WorkflowRun",
+      "description": "Pipeline execution record tracking stage progress, provider adapters, and errors.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contentId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "currentStage": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["RUNNING", "SUCCEEDED", "FLAGGED", "FAILED"] },
+        "providerUsed": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "errorLog": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "channelId", "summary", "currentStage", "status", "providerUsed", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private operator profile and active workspace preferences."
+    },
+    "/channels/{channelId}": {
+      "schema": { "$ref": "#/entities/Channel" },
+      "description": "Configured YouTube/Reels channels owned by the user."
+    },
+    "/topics/{topicId}": {
+      "schema": { "$ref": "#/entities/Topic" },
+      "description": "Discovered trend and evergreen topic candidates scoped to a channel."
+    },
+    "/contents/{contentId}": {
+      "schema": { "$ref": "#/entities/Content" },
+      "description": "Generated Shorts scripts, assets, QA scores, and lifecycle state."
+    },
+    "/publishingQueue/{queueId}": {
+      "schema": { "$ref": "#/entities/PublishingQueueItem" },
+      "description": "Scheduled and published upload tasks."
+    },
+    "/analyticsSnapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/AnalyticsSnapshot" },
+      "description": "Retention and engagement metrics per Short."
+    },
+    "/workflowRuns/{runId}": {
+      "schema": { "$ref": "#/entities/WorkflowRun" },
+      "description": "Execution trace of autonomous pipeline runs."
+    }
+  }
+}

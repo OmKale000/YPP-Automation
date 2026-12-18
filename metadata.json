@@ -1,0 +1,6 @@
+{
+  "name": "AutoShorts Engine",
+  "description": "Autonomous zero-cost YouTube Shorts production, safety QA, dual-mode publishing, and YPP monetization intelligence studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

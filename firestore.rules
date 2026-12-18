@@ -1,0 +1,325 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function ownsExistingChannel(channelId) {
+      return isValidId(channelId)
+        && exists(/databases/$(database)/documents/channels/$(channelId))
+        && get(/databases/$(database)/documents/channels/$(channelId)).data.userId == request.auth.uid;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'email', 'telegramAlertsEnabled', 'demoSeeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'email', 'activeChannelId', 'telegramAlertsEnabled', 'demoSeeded', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('activeChannelId' in data) || isValidId(data.activeChannelId))
+        && data.telegramAlertsEnabled is bool
+        && data.demoSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChannel(data) {
+      return data.keys().hasAll(['userId', 'name', 'handle', 'platform', 'niche', 'audience', 'language', 'madeForKids', 'brandConfig', 'postingSlots', 'dailyUploadCap', 'subscribersCount', 'views90dCount', 'ytQuotaUsedToday', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'handle', 'platform', 'niche', 'audience', 'language', 'madeForKids', 'brandConfig', 'postingSlots', 'dailyUploadCap', 'subscribersCount', 'views90dCount', 'ytQuotaUsedToday', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 60
+        && data.platform in ['youtube_shorts', 'instagram_reels']
+        && data.niche in ['Educational', 'Spiritual', 'Comedy']
+        && data.audience in ['Kids', 'Teens', 'Adults', 'Seniors']
+        && data.language is string && data.language.size() >= 2 && data.language.size() <= 24
+        && data.madeForKids is bool
+        && data.brandConfig is map
+        && data.brandConfig.keys().hasAll(['font', 'accentHex', 'watermarkText'])
+        && data.brandConfig.keys().hasOnly(['font', 'accentHex', 'watermarkText'])
+        && data.brandConfig.font is string && data.brandConfig.font.size() <= 40
+        && data.brandConfig.accentHex is string && data.brandConfig.accentHex.size() <= 16
+        && data.brandConfig.watermarkText is string && data.brandConfig.watermarkText.size() <= 40
+        && data.postingSlots is list && data.postingSlots.size() >= 1 && data.postingSlots.size() <= 6 && data.postingSlots[0] is string
+        && data.dailyUploadCap is number && data.dailyUploadCap >= 1 && data.dailyUploadCap <= 3
+        && data.subscribersCount is number && data.subscribersCount >= 0
+        && data.views90dCount is number && data.views90dCount >= 0
+        && data.ytQuotaUsedToday is number && data.ytQuotaUsedToday >= 0 && data.ytQuotaUsedToday <= 20000
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTopic(data) {
+      return data.keys().hasAll(['userId', 'channelId', 'keyword', 'source', 'trendScore', 'status', 'isEvergreen', 'sources', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'channelId', 'keyword', 'source', 'trendScore', 'status', 'isEvergreen', 'cooldownUntil', 'sources', 'classification', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.channelId)
+        && data.keyword is string && data.keyword.size() >= 3 && data.keyword.size() <= 140
+        && data.source is string && data.source.size() >= 2 && data.source.size() <= 60
+        && data.trendScore is number && data.trendScore >= 0 && data.trendScore <= 100
+        && data.status in ['CANDIDATE', 'QUEUED', 'USED', 'COOLDOWN']
+        && data.isEvergreen is bool
+        && (!('cooldownUntil' in data) || (data.cooldownUntil is string && data.cooldownUntil.size() <= 40))
+        && data.sources is list && data.sources.size() >= 1 && data.sources.size() <= 10 && data.sources[0] is map
+        && (!('classification' in data) || data.classification is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContent(data) {
+      return data.keys().hasAll(['userId', 'channelId', 'topicId', 'title', 'hookText', 'scriptData', 'audioMeta', 'visualAssets', 'similarityScore', 'factConfidence', 'qaReport', 'syntheticDisclosure', 'editedManually', 'lifecycleState', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'channelId', 'topicId', 'title', 'hookText', 'scriptData', 'audioMeta', 'visualAssets', 'similarityScore', 'factConfidence', 'qaReport', 'syntheticDisclosure', 'editedManually', 'lifecycleState', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.channelId)
+        && isValidId(data.topicId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.hookText is string && data.hookText.size() >= 3 && data.hookText.size() <= 240
+        && data.scriptData is map
+        && data.audioMeta is map
+        && data.visualAssets is list && data.visualAssets.size() >= 1 && data.visualAssets.size() <= 12 && data.visualAssets[0] is map
+        && data.similarityScore is number && data.similarityScore >= 0 && data.similarityScore <= 1
+        && data.factConfidence is number && data.factConfidence >= 0 && data.factConfidence <= 1
+        && data.qaReport is map
+        && data.syntheticDisclosure is bool
+        && data.editedManually is bool
+        && data.lifecycleState in ['DRAFT', 'RENDERED', 'QA_PENDING', 'APPROVED', 'SCHEDULED', 'PUBLISHED', 'FAILED', 'QUARANTINED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQueueItem(data) {
+      return data.keys().hasAll(['userId', 'channelId', 'contentId', 'title', 'publishMethod', 'status', 'scheduledAt', 'retryCount', 'pinnedCommentPosted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'channelId', 'contentId', 'title', 'publishMethod', 'status', 'scheduledAt', 'publishedAt', 'externalVideoId', 'externalUrl', 'retryCount', 'lastError', 'pinnedCommentPosted', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.channelId)
+        && isValidId(data.contentId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.publishMethod in ['api', 'playwright']
+        && data.status in ['QUEUED', 'UPLOADING', 'PUBLISHED', 'PAUSED_CAPTCHA', 'FAILED']
+        && data.scheduledAt is string && data.scheduledAt.size() <= 40
+        && (!('publishedAt' in data) || (data.publishedAt is string && data.publishedAt.size() <= 40))
+        && (!('externalVideoId' in data) || (data.externalVideoId is string && data.externalVideoId.size() <= 40))
+        && (!('externalUrl' in data) || (data.externalUrl is string && data.externalUrl.size() <= 240))
+        && data.retryCount is number && data.retryCount >= 0 && data.retryCount <= 5
+        && (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 400))
+        && data.pinnedCommentPosted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnalyticsSnapshot(data) {
+      return data.keys().hasAll(['userId', 'channelId', 'contentId', 'title', 'hookArchetype', 'snapshotWindow', 'views', 'swipedAwayPct', 'avgViewDurationSec', 'videoDurationSec', 'likes', 'comments', 'shares', 'subsGained', 'postedSlot', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'channelId', 'contentId', 'title', 'hookArchetype', 'snapshotWindow', 'views', 'swipedAwayPct', 'avgViewDurationSec', 'videoDurationSec', 'likes', 'comments', 'shares', 'subsGained', 'postedSlot', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.channelId)
+        && isValidId(data.contentId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.hookArchetype is string && data.hookArchetype.size() >= 2 && data.hookArchetype.size() <= 60
+        && data.snapshotWindow in ['24h', '7d', '30d']
+        && data.views is number && data.views >= 0
+        && data.swipedAwayPct is number && data.swipedAwayPct >= 0 && data.swipedAwayPct <= 100
+        && data.avgViewDurationSec is number && data.avgViewDurationSec >= 0
+        && data.videoDurationSec is number && data.videoDurationSec >= 1
+        && data.likes is number && data.likes >= 0
+        && data.comments is number && data.comments >= 0
+        && data.shares is number && data.shares >= 0
+        && data.subsGained is number && data.subsGained >= 0
+        && data.postedSlot is string && data.postedSlot.size() <= 20
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkflowRun(data) {
+      return data.keys().hasAll(['userId', 'channelId', 'summary', 'currentStage', 'status', 'providerUsed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'channelId', 'contentId', 'summary', 'currentStage', 'status', 'providerUsed', 'errorLog', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.channelId)
+        && (!('contentId' in data) || isValidId(data.contentId))
+        && data.summary is string && data.summary.size() >= 3 && data.summary.size() <= 180
+        && data.currentStage is string && data.currentStage.size() >= 2 && data.currentStage.size() <= 60
+        && data.status in ['RUNNING', 'SUCCEEDED', 'FLAGGED', 'FAILED']
+        && data.providerUsed is string && data.providerUsed.size() >= 2 && data.providerUsed.size() <= 80
+        && (!('errorLog' in data) || (data.errorLog is string && data.errorLog.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeChannelId', 'telegramAlertsEnabled', 'demoSeeded', 'updatedAt']);
+    }
+
+    match /channels/{channelId} {
+      allow get: if isSignedIn() && isValidId(channelId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(channelId)
+        && isValidChannel(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(channelId)
+        && existing().userId == request.auth.uid
+        && isValidChannel(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'handle', 'niche', 'audience', 'language', 'madeForKids', 'brandConfig', 'postingSlots', 'dailyUploadCap', 'isActive', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['subscribersCount', 'views90dCount', 'ytQuotaUsedToday', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(channelId) && existing().userId == request.auth.uid;
+    }
+
+    match /topics/{topicId} {
+      allow get: if isSignedIn() && isValidId(topicId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(topicId)
+        && isValidTopic(incoming())
+        && ownsExistingChannel(incoming().channelId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(topicId)
+        && existing().userId == request.auth.uid
+        && isValidTopic(incoming())
+        && incoming().userId == existing().userId
+        && incoming().channelId == existing().channelId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cooldownUntil', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['classification', 'trendScore', 'sources', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(topicId) && existing().userId == request.auth.uid;
+    }
+
+    match /contents/{contentId} {
+      allow get: if isSignedIn() && isValidId(contentId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(contentId)
+        && isValidContent(incoming())
+        && ownsExistingChannel(incoming().channelId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(contentId)
+        && existing().userId == request.auth.uid
+        && isValidContent(incoming())
+        && incoming().userId == existing().userId
+        && incoming().channelId == existing().channelId
+        && incoming().topicId == existing().topicId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'hookText', 'scriptData', 'audioMeta', 'visualAssets', 'editedManually', 'lifecycleState', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['qaReport', 'similarityScore', 'factConfidence', 'syntheticDisclosure', 'lifecycleState', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['lifecycleState', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(contentId) && existing().userId == request.auth.uid;
+    }
+
+    match /publishingQueue/{queueId} {
+      allow get: if isSignedIn() && isValidId(queueId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(queueId)
+        && isValidQueueItem(incoming())
+        && ownsExistingChannel(incoming().channelId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(queueId)
+        && existing().userId == request.auth.uid
+        && existing().status != 'PUBLISHED'
+        && isValidQueueItem(incoming())
+        && incoming().userId == existing().userId
+        && incoming().channelId == existing().channelId
+        && incoming().contentId == existing().contentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['publishMethod', 'status', 'scheduledAt', 'publishedAt', 'externalVideoId', 'externalUrl', 'retryCount', 'lastError', 'pinnedCommentPosted', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(queueId) && existing().userId == request.auth.uid;
+    }
+
+    match /analyticsSnapshots/{snapshotId} {
+      allow get: if isSignedIn() && isValidId(snapshotId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(snapshotId)
+        && isValidAnalyticsSnapshot(incoming())
+        && ownsExistingChannel(incoming().channelId)
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(snapshotId) && existing().userId == request.auth.uid;
+    }
+
+    match /workflowRuns/{runId} {
+      allow get: if isSignedIn() && isValidId(runId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(runId)
+        && isValidWorkflowRun(incoming())
+        && ownsExistingChannel(incoming().channelId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(runId)
+        && existing().userId == request.auth.uid
+        && isValidWorkflowRun(incoming())
+        && incoming().userId == existing().userId
+        && incoming().channelId == existing().channelId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['contentId', 'currentStage', 'status', 'providerUsed', 'errorLog', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(runId) && existing().userId == request.auth.uid;
+    }
+  }
+}
